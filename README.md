@@ -16,7 +16,7 @@ Manifest: `http://<host>:7000/manifest.json`; stream: `/stream/series/anilist:21
 ## Unraid
 Template: `unraid/anibee-stremio-adapter.xml` (image `ghcr.io/h5k8/anibee-stremio-adapter:latest`, icon `assets/icon.png`).
 Secure defaults: bridge network, **no host port published**, `--read-only --cap-drop=ALL --security-opt=no-new-privileges`, memory/pid limits, non-root.
-Connectivity: put the container on the same user-defined Docker network as AIOStreams/Gelato and use `http://anibee-stremio-adapter:7000/manifest.json`. To expose on the LAN, fill in Host Port. Never forward to the internet. Only outbound HTTPS to `core.justanime.to` is needed. The template/icon URLs resolve only once the public repo is pushed.
+Connectivity: put the container on the same user-defined Docker network as AIOStreams/Gelato and use `http://AniBeeStremioAdapter:7000/manifest.json`. To expose on the LAN, fill in Host Port. Never forward to the internet. Only outbound HTTPS to `core.justanime.to` is needed. The template/icon URLs resolve only once the public repo is pushed.
 
 ## Clients
 - **Stremio**: install manifest URL. Needs a catalog/meta addon emitting `anilist:` IDs (this addon has none).
