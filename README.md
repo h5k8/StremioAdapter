@@ -40,3 +40,15 @@ Upstream URLs are tokenised/expire (cache 10 min). Players that ignore `proxyHea
 Besides `anilist:<id>:<ep>`, the addon accepts `tt<imdb>[:season:ep]`, `tmdb:<id>[:season:ep]`, `kitsu:<id>:<ep>` and `mal:<id>:<ep>`.
 They are mapped to AniList IDs using the [Fribb/anime-lists](https://github.com/Fribb/anime-lists) dataset, loaded at start-up and refreshed every 24 h.
 Season numbers follow TVDB (IMDb ids) or TMDB (tmdb ids), including split-cour episode offsets. Non-anime IDs and seasons that can't be mapped return no streams instead of guessing.
+
+## Playback relay (v0.3.0)
+
+The upstream video hosts require a `Referer` header. Stremio honours `behaviorHints.proxyHeaders`, but Jellyfin (via Gelato) and many other players don't.
+Set `PUBLIC_URL` (e.g. `http://10.2.96.69:7000`) to enable a built-in relay: stream URLs are rewritten to `PUBLIC_URL/relay/<signed-token>/…`, and the addon fetches the upstream with the right `Referer`.
+
+Security model:
+- Only URLs this process signed (HMAC-SHA256, 6 h expiry) are fetched. Arbitrary URLs return 403, so it is not an open proxy.
+- Only public `https` targets are contacted. Private, loopback and link-local addresses are refused at DNS-resolution time, which also blocks DNS rebinding. Redirects are re-validated, with a maximum of 3.
+- HLS playlists are rewritten so every segment and key URI is also signed.
+- Set `RELAY_SECRET` to keep tokens valid across restarts. Otherwise a random key is generated at start-up.
+- The relay carries the video traffic, so keep it on your LAN and never port-forward it.
