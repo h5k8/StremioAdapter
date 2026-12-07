@@ -216,3 +216,27 @@ test("server enforces device polling interval and slow_down backoff", async () =
     assert.strictEqual(polls, 3);
   });
 });
+
+test("server: /auth/start returns 409 while background loop runs; loop success clears cache", async () => {
+  let starts = 0;
+  let recs = [{ title: "A", year: 1, ids: { imdb: "tt0000001" } }];
+  const client = { startDevice: async () => { starts++; return { device_code: "dc", user_code: "U", verification_url: "v", expires_in: 600, interval: 5 }; },
+    recommendations: async () => recs };
+  let running = true;
+  const listeners = [];
+  const authLoop = { status: () => ({ state: "idle", running }), onAuthorized: (fn) => listeners.push(fn) };
+  await withServer({ client, adminToken: "admintoken123", authLoop }, async (base) => {
+    const r = await fetch(`${base}/auth/start`, { method: "POST", headers: { Authorization: "Bearer admintoken123" } });
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual(starts, 0);
+    const first = await (await fetch(`${base}/catalog/movie/trakt-recommendations-movie.json`)).json();
+    recs = [{ title: "B", year: 2, ids: { imdb: "tt0000002" } }];
+    listeners.forEach((f) => f());
+    const second = await (await fetch(`${base}/catalog/movie/trakt-recommendations-movie.json`)).json();
+    assert.notDeepStrictEqual(first.metas.map((m) => m.id), second.metas.map((m) => m.id));
+    running = false;
+    const ok = await fetch(`${base}/auth/start`, { method: "POST", headers: { Authorization: "Bearer admintoken123" } });
+    assert.strictEqual(ok.status, 200);
+    assert.strictEqual(starts, 1);
+  });
+});

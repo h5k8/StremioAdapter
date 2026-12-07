@@ -36,8 +36,13 @@ function authorized(req, adminToken) {
 
 const CACHE_TTL = 30 * 60 * 1000;
 
-function createServer({ client, adminToken, now = () => Date.now() }) {
+// authLoop (optional): the background device-auth loop. While it is running,
+// POST /auth/start returns 409 instead of minting a second concurrent device
+// code — the operator should use the code the loop logged. Once the loop has
+// finished (authorized/stopped), the manual /auth flow is available again.
+function createServer({ client, adminToken, authLoop = null, now = () => Date.now() }) {
   const cache = new Map();
+  if (authLoop && typeof authLoop.onAuthorized === "function") authLoop.onAuthorized(() => cache.clear());
   let pending = null; // { device_code, interval, expires } — device_code stays server-side
   return http.createServer(async (req, res) => {
     try {
@@ -49,6 +54,7 @@ function createServer({ client, adminToken, now = () => Date.now() }) {
         if (req.method !== "POST") return send(res, 405, { error: "method not allowed" });
         if (!authorized(req, adminToken)) return send(res, 401, { error: "unauthorized" });
         if (path === "/auth/start") {
+          if (authLoop && authLoop.status().running) return send(res, 409, { status: "background authorization in progress; use the code in the server log" });
           const d = await client.startDevice();
           pending = { device_code: d.device_code, interval: Math.max(1, Number(d.interval) || 5) * 1000, expires: now() + d.expires_in * 1000, next: 0 };
           return send(res, 200, { user_code: d.user_code, verification_url: d.verification_url, expires_in: d.expires_in, interval: d.interval });
@@ -93,6 +99,22 @@ if (require.main === module) {
   const client = createClient({ clientId: process.env.TRAKT_CLIENT_ID, clientSecret: process.env.TRAKT_CLIENT_SECRET, store });
   if (!process.env.ADMIN_TOKEN) console.warn("ADMIN_TOKEN unset: /auth endpoints disabled");
   const PORT = Number(process.env.PORT || 7001);
-  createServer({ client, adminToken: process.env.ADMIN_TOKEN }).listen(PORT, () => console.log(`Trakt recommendations on :${PORT}/manifest.json`));
+  const { createDeviceAuthLoop } = require("./device-auth");
+  const authLoop = createDeviceAuthLoop({ client, log: console.log });
+  const srv = createServer({ client, adminToken: process.env.ADMIN_TOKEN, authLoop });
+  srv.listen(PORT, () => {
+    console.log(`Trakt recommendations on :${PORT}/manifest.json`);
+    // Start device auth in the background if unauthorized. Not awaited: the
+    // promise resolves only when the loop ends; start() handles its own errors,
+    // the .catch is a last-resort guard against unexpected rejections.
+    authLoop.start().catch((e) => console.error("trakt device-auth error:", e.message));
+  });
+  for (const sig of ["SIGTERM", "SIGINT"]) {
+    process.once(sig, () => {
+      authLoop.stop();
+      srv.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 5000).unref();
+    });
+  }
 }
 module.exports = { createServer, manifest };

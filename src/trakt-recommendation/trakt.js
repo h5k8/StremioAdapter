@@ -33,10 +33,22 @@ function createClient({ clientId, clientSecret, store, fetchImpl = fetch, now = 
 
   // One poll. Returns "authorized" | "pending" | "slow_down" | "denied" | "expired" | "invalid".
   async function pollDevice(deviceCode) {
+    return (await pollDeviceFull(deviceCode)).status;
+  }
+
+  // Poll with the raw HTTP status surfaced for safe diagnostics; response bodies are never passed through.
+  // Returns "authorized" | "pending" | "slow_down" | "denied" | "expired" | "invalid", plus httpStatus.
+  async function pollDeviceFull(deviceCode) {
     store.load(); // throws on corrupt/undecryptable file: fail closed, never silently overwrite it
     const r = await call("/oauth/device/token", { method: "POST", body: { code: deviceCode, client_id: clientId, client_secret: clientSecret } });
-    if (r.status === 200 && r.data && r.data.access_token) { store.save(normalize(r.data)); return "authorized"; }
-    return { 400: "pending", 429: "slow_down", 418: "denied", 410: "expired", 404: "invalid", 409: "invalid" }[r.status] || "invalid";
+    if (r.status === 200 && r.data && r.data.access_token) { store.save(normalize(r.data)); return { status: "authorized", httpStatus: 200 }; }
+    return { status: { 400: "pending", 429: "slow_down", 418: "denied", 410: "expired", 404: "invalid", 409: "invalid" }[r.status] || "invalid", httpStatus: r.status };
+  }
+
+  // True when saved credentials exist. Throws on corrupt store (fail closed).
+  function hasTokens() {
+    const t = store.load();
+    return !!(t && t.access_token);
   }
 
   let refreshing = null; // single-flight: concurrent callers share one refresh (refresh tokens are single-use)
@@ -76,7 +88,7 @@ function createClient({ clientId, clientSecret, store, fetchImpl = fetch, now = 
     return recs.data.filter((i) => i && i.ids && !seen.has(i.ids.trakt) && /^tt\d+$/.test(i.ids.imdb || "")).slice(0, lim);
   }
 
-  return { startDevice, pollDevice, accessToken, recommendations };
+  return { startDevice, pollDevice, pollDeviceFull, hasTokens, accessToken, recommendations };
 }
 
 function toMeta(item, type) {
