@@ -5,6 +5,11 @@
   "main": "src/server.js",
   "type": "commonjs",
   "license": "MIT",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node src/server.js", "test": "node --test test/" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  }
 }
