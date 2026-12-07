@@ -28,17 +28,19 @@ function createServer(getStreamsImpl = getStreams) {
     if (path === "/manifest.json") return send(res, 200, manifest);
     const m = /^\/stream\/(series|movie|anime)\/([^/]{1,64})\.json$/.exec(path);
     if (!m) return send(res, 404, { error: "not found" });
-    const id = m[2];
-    const hit = cache.get(id);
+    const type = m[1], id = m[2];
+    const key = `${type}/${id}`;
+    const hit = cache.get(key);
     if (hit && hit.exp > Date.now()) return send(res, 200, { streams: hit.streams }, { "Cache-Control": "max-age=600" });
-    const streams = await getStreamsImpl(id);
+    const streams = await getStreamsImpl(id, undefined, type);
     if (cache.size > 2000) cache.clear();
-    if (streams.length) cache.set(id, { streams, exp: Date.now() + CACHE_TTL });
+    if (streams.length) cache.set(key, { streams, exp: Date.now() + CACHE_TTL });
     send(res, 200, { streams }, { "Cache-Control": streams.length ? "max-age=600" : "max-age=60" });
   });
 }
 
 if (require.main === module) {
+  require("./mapping").getIndex().then((i) => console.log(i ? "mapping loaded" : "mapping unavailable"));
   createServer().listen(PORT, () => console.log(`AniBee addon on :${PORT}/manifest.json`));
 }
 module.exports = { createServer };

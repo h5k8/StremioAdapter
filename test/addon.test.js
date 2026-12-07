@@ -48,7 +48,7 @@ test("getStreams uses headers, no redirects, rejects bad ids without fetch", asy
   assert.strictEqual(calls[0].opts.headers.Origin, "https://justanime.to");
   assert.strictEqual(calls[0].opts.redirect, "error");
   calls.length = 0;
-  assert.deepStrictEqual(await getStreams("tt123:1:1", fake), []);
+  assert.deepStrictEqual(await getStreams("bogus:1:1", fake), []);
   assert.strictEqual(calls.length, 0);
 });
 
@@ -57,7 +57,7 @@ test("http server routes", async () => {
   await new Promise((r) => srv.listen(0, r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   const man = await (await fetch(`${base}/manifest.json`)).json();
-  assert.deepStrictEqual(man.idPrefixes, ["anilist:"]);
+  assert.ok(man.idPrefixes.includes("tt") && man.idPrefixes.includes("anilist:"));
   const st = await (await fetch(`${base}/stream/series/anilist%3A21%3A1.json`)).json();
   assert.strictEqual(st.streams.length, 1);
   assert.strictEqual((await fetch(`${base}/proxy?url=http://x`)).status, 404);

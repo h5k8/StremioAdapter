@@ -34,3 +34,9 @@ Upstream URLs are tokenised/expire (cache 10 min). Players that ignore `proxyHea
 
 ## Test
 `npm test` (Node 20+). MIT license.
+
+## ID mapping (v0.2.0)
+
+Besides `anilist:<id>:<ep>`, the addon accepts `tt<imdb>[:season:ep]`, `tmdb:<id>[:season:ep]`, `kitsu:<id>:<ep>` and `mal:<id>:<ep>`.
+They are mapped to AniList IDs using the [Fribb/anime-lists](https://github.com/Fribb/anime-lists) dataset, loaded at start-up and refreshed every 24 h.
+Season numbers follow TVDB (IMDb ids) or TMDB (tmdb ids), including split-cour episode offsets. Non-anime IDs and seasons that can't be mapped return no streams instead of guessing.

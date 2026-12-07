@@ -1,6 +1,7 @@
 "use strict";
 // Core logic: ID parsing, upstream fetch, response sanitisation. No dependencies.
 const net = require("node:net");
+const mapping = require("./mapping");
 
 const UPSTREAM_BASE = "https://core.justanime.to/api/watch";
 const PROVIDERS = ["megaplay", "animegg"];
@@ -15,12 +16,12 @@ const TIMEOUT_MS = 10000;
 
 const manifest = {
   id: "community.anibee.justanime",
-  version: "0.1.0",
+  version: "0.2.0",
   name: "AniBee (JustAnime)",
-  description: "Streams from JustAnime MegaPlay/AnimeGG. Requires explicit AniList IDs: anilist:<id>:<episode>.",
+  description: "Streams from JustAnime MegaPlay/AnimeGG. Accepts IMDb, TMDB, Kitsu, MAL and AniList IDs (anime only).",
   resources: ["stream"],
   types: ["series", "movie", "anime"],
-  idPrefixes: ["anilist:"],
+  idPrefixes: ["tt", "tmdb:", "kitsu:", "mal:", "anilist:"],
   catalogs: [],
   behaviorHints: { configurable: false },
 };
@@ -109,8 +110,8 @@ function toStreams(data, provider) {
   return out;
 }
 
-async function getStreams(id, fetchImpl = fetch) {
-  const p = parseId(id);
+async function getStreams(id, fetchImpl = fetch, type = "series") {
+  const p = parseId(id) || (await mapping.resolve(type, id, fetchImpl));
   if (!p) return [];
   const results = await Promise.all(PROVIDERS.map((pr) => fetchProvider(p.anilistId, p.episode, pr, fetchImpl)));
   return results.flatMap((d, i) => toStreams(d, PROVIDERS[i]));
