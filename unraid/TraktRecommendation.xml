@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>TraktRecommendation</Name>
+  <Repository>ghcr.io/h5k8/trakt-recommendation:latest</Repository>
+  <Registry>https://github.com/h5k8/StremeoAdapter/pkgs/container/trakt-recommendation</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/h5k8/StremeoAdapter/issues</Support>
+  <Project>https://github.com/h5k8/StremeoAdapter</Project>
+  <Overview>Stremio Trakt recommendation addon (independent service from the anime addon, same repo). Runs as non-root; no host port published by default: reach it from containers on the same custom Docker network at http://TraktRecommendation:7001/manifest.json, or set a Host Port to expose on the LAN. Do not port-forward it to the internet. Tokens are stored encrypted in the /data volume. Recommended restart policy: unless-stopped.</Overview>
+  <Category>MediaServer:Video Tools:</Category>
+  <WebUI/>
+  <TemplateURL>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/unraid/TraktRecommendation.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/assets/icon.png</Icon>
+  <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges --memory=256m --pids-limit=100 --restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires>Outbound HTTPS to api.trakt.tv. See README for required Trakt configuration variables.</Requires>
+  <Config Name="PORT" Target="PORT" Default="7001" Mode="" Description="Container listen port." Type="Variable" Display="advanced" Required="true" Mask="false">7001</Config>
+  <Config Name="TRAKT_CLIENT_ID" Target="TRAKT_CLIENT_ID" Default="" Mode="" Description="Trakt API application Client ID (trakt.tv/oauth/applications)." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="TRAKT_CLIENT_SECRET" Target="TRAKT_CLIENT_SECRET" Default="" Mode="" Description="Trakt API application Client Secret." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="TRAKT_TOKEN_KEY" Target="TRAKT_TOKEN_KEY" Default="" Mode="" Description="Secret key used to encrypt the stored Trakt tokens (long random string, e.g. openssl rand -hex 32). Keep it stable." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="ADMIN_TOKEN" Target="ADMIN_TOKEN" Default="" Mode="" Description="Bearer token protecting the /auth device-code login endpoints. /auth is disabled when empty." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="TRAKT_TOKEN_FILE" Target="TRAKT_TOKEN_FILE" Default="/data/trakt-tokens.enc" Mode="" Description="Path of the encrypted token file inside the container." Type="Variable" Display="advanced" Required="false" Mask="false">/data/trakt-tokens.enc</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/traktrecommendation" Mode="rw" Description="Writable data dir for the encrypted token file (container is read-only otherwise). Must be writable by UID 1000." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/traktrecommendation</Config>
+</Container>

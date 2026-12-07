@@ -3,7 +3,7 @@ const http = require("node:http");
 const { manifest, getStreams } = require("./addon");
 const relay = require("./relay");
 
-// PUBLIC_URL: base URL players use to reach this addon (e.g. http://10.2.96.69:7000). Enables the relay.
+// PUBLIC_URL: base URL players use to reach this addon (e.g. http://192.168.1.10:7000). Enables the relay.
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 const RELAY = PUBLIC_URL && process.env.RELAY !== "false";
 
@@ -58,6 +58,6 @@ function createServer(getStreamsImpl = getStreams) {
 
 if (require.main === module) {
   require("./mapping").getIndex().then((i) => console.log(i ? "mapping loaded" : "mapping unavailable"));
-  createServer().listen(PORT, () => console.log(`AniBee addon on :${PORT}/manifest.json; relay ${RELAY ? "on via " + PUBLIC_URL : "off (set PUBLIC_URL)"}`));
+  createServer().listen(PORT, () => console.log(`Anime addon on :${PORT}/manifest.json; relay ${RELAY ? "on via " + PUBLIC_URL : "off (set PUBLIC_URL)"}`));
 }
 module.exports = { createServer };

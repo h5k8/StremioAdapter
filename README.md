@@ -1,4 +1,35 @@
-# anibee-stremio-adapter
+# StremeoAdapter
+
+This repo contains two **independent** services, each with its own image and container:
+
+| Service | Source | Tests | Image | Port | Unraid template |
+|---|---|---|---|---|---|
+| Anime streams | `src/anime/` | `test/anime/` | `ghcr.io/h5k8/anime-stremio-adapter` | 7000 | `unraid/AnimeStremioAdapter.xml` |
+| Trakt recommendations | `src/trakt-recommendation/` | `test/trakt-recommendation/` | `ghcr.io/h5k8/trakt-recommendation` | 7001 | `unraid/TraktRecommendation.xml` |
+
+Both are built from the same `Dockerfile` via `--build-arg SERVICE=<dir> --build-arg PORT=<port>`; each image contains only its own `src/<service>`. CI runs all tests, then builds/pushes both images (matrix).
+
+## Trakt recommendation service
+```
+docker build --build-arg SERVICE=trakt-recommendation --build-arg PORT=7001 -t trakt-rec .
+docker run -d --name TraktRecommendation --restart unless-stopped --read-only \
+  -v /mnt/user/appdata/traktrecommendation:/data \
+  -e TRAKT_CLIENT_ID=... -e TRAKT_CLIENT_SECRET=... -e TRAKT_TOKEN_KEY=... -e ADMIN_TOKEN=... trakt-rec
+```
+No host port by default (reach via shared Docker network at `http://TraktRecommendation:7001`); add `-p 7001:7001` only for LAN access.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `TRAKT_CLIENT_ID` / `TRAKT_CLIENT_SECRET` | yes | Trakt API app credentials |
+| `TRAKT_TOKEN_KEY` | yes | Key encrypting the stored tokens |
+| `ADMIN_TOKEN` | yes | Protects `/auth` device-code login (disabled if empty) |
+| `TRAKT_TOKEN_FILE` | no | Default `/data/trakt-tokens.enc`; `/data` must be a writable volume (UID 1000) |
+| `PORT` | no | Default 7001 |
+
+Never commit these values; set them in the Unraid template.
+Manifest: `http://<host>:7001/manifest.json`. Local: `npm run start:trakt`, tests `npm run test:trakt`.
+
+# Anime service
 
 Minimal, dependency-free Stremio **stream** addon returning JustAnime MegaPlay (HLS) and AnimeGG (MP4) links.
 
@@ -7,16 +38,16 @@ Minimal, dependency-free Stremio **stream** addon returning JustAnime MegaPlay (
 
 ## Run
 ```
-docker build -t anibee .
-docker run -d --name anibee -p 7000:7000 --restart unless-stopped anibee
-# or: ghcr.io/<owner>/anibee-stremio-adapter:latest
+docker build -t anime-stremio-adapter .   # SERVICE=anime, PORT=7000 are the defaults
+docker run -d --name AnimeStremioAdapter --restart unless-stopped --read-only anime-stremio-adapter   # add -p 7000:7000 only for LAN access
+# or: ghcr.io/h5k8/anime-stremio-adapter:latest
 ```
 Manifest: `http://<host>:7000/manifest.json`; stream: `/stream/series/anilist:21:1.json`.
 
 ## Unraid
-Template: `unraid/anibee-stremio-adapter.xml` (image `ghcr.io/h5k8/anibee-stremio-adapter:latest`, icon `assets/icon.png`).
+Template: `unraid/AnimeStremioAdapter.xml` (image `ghcr.io/h5k8/anime-stremio-adapter:latest`, icon `assets/icon.png`).
 Secure defaults: bridge network, **no host port published**, `--read-only --cap-drop=ALL --security-opt=no-new-privileges`, memory/pid limits, non-root.
-Connectivity: put the container on the same user-defined Docker network as AIOStreams/Gelato and use `http://AniBeeStremioAdapter:7000/manifest.json`. To expose on the LAN, fill in Host Port. Never forward to the internet. Only outbound HTTPS to `core.justanime.to` is needed. The template/icon URLs resolve only once the public repo is pushed.
+Connectivity: put the container on the same user-defined Docker network as AIOStreams/Gelato and use `http://AnimeStremioAdapter:7000/manifest.json`. To expose on the LAN, fill in Host Port. Never forward to the internet. Only outbound HTTPS to `core.justanime.to` is needed. The template/icon URLs resolve only once the public repo is pushed.
 
 ## Clients
 - **Stremio**: install manifest URL. Needs a catalog/meta addon emitting `anilist:` IDs (this addon has none).
@@ -33,7 +64,7 @@ Connectivity: put the container on the same user-defined Docker network as AIOSt
 Upstream URLs are tokenised/expire (cache 10 min). Players that ignore `proxyHeaders` may fail on Referer-protected CDNs. Unofficial upstream API may change or block.
 
 ## Test
-`npm test` (Node 20+). MIT license.
+`npm test` runs both services; `npm run test:anime` / `npm run test:trakt` individually (Node 20+). MIT license.
 
 ## ID mapping (v0.2.0)
 

@@ -17,7 +17,7 @@ const TIMEOUT_MS = 10000;
 const manifest = {
   id: "community.anibee.justanime",
   version: "0.3.1",
-  name: "AniBee (JustAnime)",
+  name: "Anime (JustAnime)",
   description: "Streams from JustAnime MegaPlay/AnimeGG. Accepts IMDb, TMDB, Kitsu, MAL and AniList IDs (anime only).",
   resources: ["stream"],
   types: ["series", "movie", "anime"],
@@ -97,7 +97,7 @@ function toStreams(data, provider) {
       if (!url) continue;
       const quality = String(src.quality || "auto").replace(/[^\w ]/g, "").slice(0, 12);
       const stream = {
-        name: `AniBee\n${provider === "megaplay" ? "MegaPlay" : "AnimeGG"}`,
+        name: `Anime\n${provider === "megaplay" ? "MegaPlay" : "AnimeGG"}`,
         title: `${lang.toUpperCase()} ${quality}${src.isM3U8 ? " HLS" : ""}`,
         url,
         behaviorHints: { notWebReady: true, bingeGroup: `anibee-${provider}-${lang}-${quality}` },

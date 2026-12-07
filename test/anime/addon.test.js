@@ -1,8 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { parseId, safeUrl, upstreamUrl, toStreams, getStreams } = require("../src/addon");
-const { createServer } = require("../src/server");
+const { parseId, safeUrl, upstreamUrl, toStreams, getStreams } = require("../../src/anime/addon");
+const { createServer } = require("../../src/anime/server");
 
 const MEGA = { sub: { sources: [{ url: "https://cdn.example.com/a/master.m3u8?token=x", quality: "auto", isM3U8: true }],
   subtitles: [{ file: "https://subs.example.com/eng.vtt", label: "English", kind: "captions" }, { file: "https://x.example.com/t.vtt", kind: "thumbnails" }],

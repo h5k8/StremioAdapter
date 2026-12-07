@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const relay = require("../src/relay");
+const relay = require("../../src/anime/relay");
 
 test("sign/verify round-trip, tamper and expiry rejected", () => {
   const t = relay.sign("https://cdn.example.com/a.m3u8", "https://megaplay.buzz/");
@@ -37,6 +37,6 @@ test("safeLookup refuses private answers", async () => {
 
 test("redirect targets: https public on high ports ok, private/low/db ports blocked", () => {
   assert.ok(relay.safeRedirect("https://s188.vidcache.net:8166/v.mp4"));
-  for (const u of ["http://a.example.com:8166/", "https://127.0.0.1:8166/", "https://10.2.96.69:8443/", "https://a.example.com:22/", "https://a.example.com:6379/", "https://u:p@a.example.com/"])
+  for (const u of ["http://a.example.com:8166/", "https://127.0.0.1:8166/", "https://192.168.1.10:8443/", "https://a.example.com:22/", "https://a.example.com:6379/", "https://u:p@a.example.com/"])
     assert.strictEqual(relay.safeRedirect(u), null, u);
 });

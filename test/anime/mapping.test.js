@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const mapping = require("../src/mapping");
+const mapping = require("../../src/anime/mapping");
 
 // Shape mirrors Fribb anime-list-full.json (Haikyu, One Piece, a movie).
 const DATA = [
