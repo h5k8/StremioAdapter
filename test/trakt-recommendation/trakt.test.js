@@ -57,6 +57,23 @@ test("device flow saves tokens; poll statuses mapped", async () => {
   assert.strictEqual(await c.accessToken(), "a");
 });
 
+test("public client device authorization and refresh omit client secret", async () => {
+  const s = createStore(tmpFile(), KEY);
+  const log = [];
+  const c = createClient({ clientId: "id", store: s, now: () => 1000000, fetchImpl: fakeFetch({
+    "/oauth/device/code": () => [200, { device_code: "dc" }],
+    "/oauth/device/token": () => [200, { access_token: "a", refresh_token: "r", expires_in: 1 }],
+    "/oauth/token": () => [200, { access_token: "new", refresh_token: "r2", expires_in: 100000 }],
+  }, log) });
+  await c.startDevice();
+  assert.strictEqual(await c.pollDevice("dc"), "authorized");
+  assert.strictEqual(await c.accessToken(), "new");
+  assert.deepStrictEqual(JSON.parse(log[0].opts.body), { client_id: "id" });
+  assert.deepStrictEqual(JSON.parse(log[1].opts.body), { code: "dc", client_id: "id" });
+  assert.deepStrictEqual(JSON.parse(log[2].opts.body), { refresh_token: "r", client_id: "id", redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" });
+  assert.strictEqual(s.load().refresh_token, "r2");
+});
+
 test("near-expiry token is refreshed", async () => {
   const s = createStore(tmpFile(), KEY);
   s.save({ access_token: "old", refresh_token: "r", expires_at: Date.now() + 1000 });

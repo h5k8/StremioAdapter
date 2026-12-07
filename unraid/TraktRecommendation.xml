@@ -20,7 +20,7 @@
   <Requires>Outbound HTTPS to api.trakt.tv. See README for required Trakt configuration variables.</Requires>
   <Config Name="PORT" Target="PORT" Default="7001" Mode="" Description="Container listen port." Type="Variable" Display="advanced" Required="true" Mask="false">7001</Config>
   <Config Name="TRAKT_CLIENT_ID" Target="TRAKT_CLIENT_ID" Default="" Mode="" Description="Trakt API application Client ID (trakt.tv/oauth/applications)." Type="Variable" Display="always" Required="true" Mask="false"></Config>
-  <Config Name="TRAKT_CLIENT_SECRET" Target="TRAKT_CLIENT_SECRET" Default="" Mode="" Description="Trakt API application Client Secret." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="TRAKT_CLIENT_SECRET" Target="TRAKT_CLIENT_SECRET" Default="" Mode="" Description="Optional legacy Trakt API application Client Secret; leave empty for public clients." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="TRAKT_TOKEN_KEY" Target="TRAKT_TOKEN_KEY" Default="" Mode="" Description="Secret key used to encrypt the stored Trakt tokens (long random string, e.g. openssl rand -hex 32). Keep it stable." Type="Variable" Display="always" Required="true" Mask="true"></Config>
   <Config Name="ADMIN_TOKEN" Target="ADMIN_TOKEN" Default="" Mode="" Description="Bearer token protecting the /auth device-code login endpoints. /auth is disabled when empty." Type="Variable" Display="always" Required="true" Mask="true"></Config>
   <Config Name="TRAKT_TOKEN_FILE" Target="TRAKT_TOKEN_FILE" Default="/data/trakt-tokens.enc" Mode="" Description="Path of the encrypted token file inside the container." Type="Variable" Display="advanced" Required="false" Mask="false">/data/trakt-tokens.enc</Config>

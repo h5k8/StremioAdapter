@@ -14,17 +14,20 @@ Both are built from the same `Dockerfile` via `--build-arg SERVICE=<dir> --build
 docker build --build-arg SERVICE=trakt-recommendation --build-arg PORT=7001 -t trakt-rec .
 docker run -d --name TraktRecommendation --restart unless-stopped --read-only \
   -v /mnt/user/appdata/traktrecommendation:/data \
-  -e TRAKT_CLIENT_ID=... -e TRAKT_CLIENT_SECRET=... -e TRAKT_TOKEN_KEY=... -e ADMIN_TOKEN=... trakt-rec
+  -e TRAKT_CLIENT_ID=... -e TRAKT_TOKEN_KEY=... -e ADMIN_TOKEN=... trakt-rec
 ```
 No host port by default (reach via shared Docker network at `http://TraktRecommendation:7001`); add `-p 7001:7001` only for LAN access.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `TRAKT_CLIENT_ID` / `TRAKT_CLIENT_SECRET` | yes | Trakt API app credentials |
+| `TRAKT_CLIENT_ID` | yes | Trakt API application client ID |
+| `TRAKT_CLIENT_SECRET` | no | Optional legacy client secret; leave empty for public clients |
 | `TRAKT_TOKEN_KEY` | yes | Key encrypting the stored tokens |
 | `ADMIN_TOKEN` | yes | Protects `/auth` device-code login (disabled if empty) |
 | `TRAKT_TOKEN_FILE` | no | Default `/data/trakt-tokens.enc`; `/data` must be a writable volume (UID 1000) |
 | `PORT` | no | Default 7001 |
+
+This service uses Trakt's [device authorization flow](https://developer.trakt.tv/docs/authentication-oauth), not the separate browser-based PKCE authorization-code flow. Trakt documents device token requests without a client secret. Public-client device authorization and refresh are covered by mocked tests; live compatibility has not been verified.
 
 Never commit these values; set them in the Unraid template.
 Manifest: `http://<host>:7001/manifest.json`. Local: `npm run start:trakt`, tests `npm run test:trakt`.

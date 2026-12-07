@@ -5,7 +5,9 @@ const AUTH = "https://auth.trakt.tv"; // OAuth endpoints are served from auth.tr
 const TYPES = { movie: "movies", series: "shows" };
 
 function createClient({ clientId, clientSecret, store, fetchImpl = fetch, now = () => Date.now() }) {
-  if (!clientId || !clientSecret) throw new Error("TRAKT_CLIENT_ID and TRAKT_CLIENT_SECRET required");
+  if (!clientId) throw new Error("TRAKT_CLIENT_ID required");
+  // Empty environment variables should be omitted, not sent as a blank secret.
+  clientSecret = clientSecret || undefined;
 
   async function call(pathname, { method = "GET", body, token } = {}) {
     const headers = { "Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": clientId, "User-Agent": "anibee-trakt-recommendation" };
