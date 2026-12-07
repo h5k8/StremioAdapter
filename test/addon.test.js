@@ -62,5 +62,8 @@ test("http server routes", async () => {
   assert.strictEqual(st.streams.length, 1);
   assert.strictEqual((await fetch(`${base}/proxy?url=http://x`)).status, 404);
   assert.strictEqual((await fetch(`${base}/manifest.json`, { method: "POST" })).status, 405);
+  for (const n of ["index.m3u8", "media.mp4", "seg.ts", "seg.m4s", "key.bin"])  // relay disabled in tests (no PUBLIC_URL) -> route exists, 404 JSON
+    assert.strictEqual((await (await fetch(`${base}/relay/${"A".repeat(30)}.${"B".repeat(43)}/${n}`)).json()).error, "relay disabled", n);
+  assert.strictEqual((await fetch(`${base}/relay/${"A".repeat(30)}.${"B".repeat(43)}/evil.sh`)).status, 404);
   srv.close();
 });

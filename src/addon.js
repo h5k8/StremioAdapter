@@ -16,7 +16,7 @@ const TIMEOUT_MS = 10000;
 
 const manifest = {
   id: "community.anibee.justanime",
-  version: "0.3.0",
+  version: "0.3.1",
   name: "AniBee (JustAnime)",
   description: "Streams from JustAnime MegaPlay/AnimeGG. Accepts IMDb, TMDB, Kitsu, MAL and AniList IDs (anime only).",
   resources: ["stream"],

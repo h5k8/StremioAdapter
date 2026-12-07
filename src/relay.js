@@ -35,9 +35,16 @@ function verify(token, now = Date.now()) {
   return { url: p.u, referer: typeof p.r === "string" ? p.r : null };
 }
 
-function relayUrl(base, url, referer) {
-  const isHls = /\.m3u8(\?|$)/i.test(new URL(url).pathname + "?");
-  return `${base.replace(/\/$/, "")}/relay/${sign(url, referer)}/${isHls ? "index.m3u8" : "media"}`;
+// The trailing filename matters: FFmpeg's HLS demuxer only accepts segment URLs with known
+// extensions (allowed_segment_extensions), so segments are named seg.ts / seg.m4s etc.
+function relayUrl(base, url, referer, kind = "auto") {
+  const path = new URL(url).pathname.toLowerCase();
+  let name;
+  if (/\.m3u8$/.test(path)) name = "index.m3u8";
+  else if (kind === "key") name = "key.bin";
+  else if (kind === "segment") { const m = /\.(ts|m4s|mp4|aac|m4a|vtt|webvtt)$/.exec(path); name = `seg.${m ? m[1] : "ts"}`; }
+  else name = /\.vtt$/.test(path) ? "sub.vtt" : "media.mp4";
+  return `${base.replace(/\/$/, "")}/relay/${sign(url, referer)}/${name}`;
 }
 
 // DNS lookup that refuses private/loopback/link-local answers (prevents DNS-rebinding SSRF).
@@ -87,12 +94,16 @@ function upstream(url, referer, reqHeaders, redirects = 0) {
 // Rewrite every URI in an HLS playlist (segment lines and URI="..." attributes) to a signed relay URL.
 function rewritePlaylist(text, playlistUrl, referer, base) {
   const abs = (u) => { try { return new URL(u, playlistUrl).toString(); } catch { return null; } };
-  const wrap = (u) => { const a = abs(u); return a && safeUrl(a) ? relayUrl(base, a, referer) : null; };
+  const wrap = (u, kind) => { const a = abs(u); return a && safeUrl(a) ? relayUrl(base, a, referer, kind) : null; };
+  const isMaster = /#EXT-X-STREAM-INF/.test(text);
   return text.split(/\r?\n/).map((line) => {
     const t = line.trim();
     if (!t) return line;
-    if (t.startsWith("#")) return line.replace(/URI="([^"]+)"/g, (all, u) => { const w = wrap(u); return w ? `URI="${w}"` : all; });
-    return wrap(t) || "#blocked";
+    if (t.startsWith("#")) {
+      const kind = /^#EXT-X-(SESSION-)?KEY/.test(t) ? "key" : /^#EXT-X-MAP/.test(t) ? "segment" : "auto";
+      return line.replace(/URI="([^"]+)"/g, (all, u) => { const w = wrap(u, kind); return w ? `URI="${w}"` : all; });
+    }
+    return wrap(t, isMaster ? "auto" : "segment") || "#blocked";
   }).join("\n");
 }
 

@@ -41,7 +41,7 @@ function createServer(getStreamsImpl = getStreams) {
     try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { return send(res, 400, { error: "bad url" }); }
     if (path === "/" || path === "/health") return send(res, 200, { ok: true, manifest: "/manifest.json" });
     if (path === "/manifest.json") return send(res, 200, manifest);
-    const r = /^\/relay\/([A-Za-z0-9_.-]{20,9000})\/(index\.m3u8|media)$/.exec(path);
+    const r = /^\/relay\/([A-Za-z0-9_.-]{20,9000})\/(index\.m3u8|media|media\.mp4|seg\.(?:ts|m4s|mp4|aac|m4a|vtt|webvtt)|key\.bin|sub\.vtt)$/.exec(path);
     if (r) { if (!RELAY) return send(res, 404, { error: "relay disabled" }); return relay.handle(req, res, r[1], PUBLIC_URL); }
     const m = /^\/stream\/(series|movie|anime)\/([^/]{1,64})\.json$/.exec(path);
     if (!m) return send(res, 404, { error: "not found" });
