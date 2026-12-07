@@ -24,7 +24,7 @@ jobs:
         include:
           - service: anime
             port: "7000"
-            name: anime-stremio-adapter
+            name: stremeo-adapter-anime
           - service: trakt-recommendation
             port: "7001"
             name: trakt-recommendation

@@ -4,7 +4,7 @@ This repo contains two **independent** services, each with its own image and con
 
 | Service | Source | Tests | Image | Port | Unraid template |
 |---|---|---|---|---|---|
-| Anime streams | `src/anime/` | `test/anime/` | `ghcr.io/h5k8/anime-stremio-adapter` | 7000 | `unraid/AnimeStremioAdapter.xml` |
+| Anime streams | `src/anime/` | `test/anime/` | `ghcr.io/h5k8/stremeo-adapter-anime` | 7000 | `unraid/AnimeStremioAdapter.xml` |
 | Trakt recommendations | `src/trakt-recommendation/` | `test/trakt-recommendation/` | `ghcr.io/h5k8/trakt-recommendation` | 7001 | `unraid/TraktRecommendation.xml` |
 
 Both are built from the same `Dockerfile` via `--build-arg SERVICE=<dir> --build-arg PORT=<port>`; each image contains only its own `src/<service>`. CI runs all tests, then builds/pushes both images (matrix).
@@ -40,12 +40,12 @@ Minimal, dependency-free Stremio **stream** addon returning JustAnime MegaPlay (
 ```
 docker build -t anime-stremio-adapter .   # SERVICE=anime, PORT=7000 are the defaults
 docker run -d --name AnimeStremioAdapter --restart unless-stopped --read-only anime-stremio-adapter   # add -p 7000:7000 only for LAN access
-# or: ghcr.io/h5k8/anime-stremio-adapter:latest
+# or: ghcr.io/h5k8/stremeo-adapter-anime:latest
 ```
 Manifest: `http://<host>:7000/manifest.json`; stream: `/stream/series/anilist:21:1.json`.
 
 ## Unraid
-Template: `unraid/AnimeStremioAdapter.xml` (image `ghcr.io/h5k8/anime-stremio-adapter:latest`, icon `assets/icon.png`).
+Template: `unraid/AnimeStremioAdapter.xml` (image `ghcr.io/h5k8/stremeo-adapter-anime:latest`, icon `assets/icon.png`).
 Secure defaults: bridge network, **no host port published**, `--read-only --cap-drop=ALL --security-opt=no-new-privileges`, memory/pid limits, non-root.
 Connectivity: put the container on the same user-defined Docker network as AIOStreams/Gelato and use `http://AnimeStremioAdapter:7000/manifest.json`. To expose on the LAN, fill in Host Port. Never forward to the internet. Only outbound HTTPS to `core.justanime.to` is needed. The template/icon URLs resolve only once the public repo is pushed.
 
