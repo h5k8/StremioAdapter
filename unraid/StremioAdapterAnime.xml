@@ -1,19 +1,19 @@
 <?xml version="1.0"?>
 <Container version="2">
-  <Name>AnimeStremioAdapter</Name>
-  <Repository>ghcr.io/h5k8/stremeo-adapter-anime:latest</Repository>
-  <Registry>https://github.com/h5k8/StremeoAdapter/pkgs/container/stremeo-adapter-anime</Registry>
+  <Name>StremioAdapterAnime</Name>
+  <Repository>ghcr.io/h5k8/stremio-adapter-anime:latest</Repository>
+  <Registry>https://github.com/h5k8/StremioAdapter/pkgs/container/stremio-adapter-anime</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/h5k8/StremeoAdapter/issues</Support>
-  <Project>https://github.com/h5k8/StremeoAdapter</Project>
-  <Overview>Minimal Stremio stream addon for JustAnime MegaPlay/AnimeGG using explicit AniList IDs (anilist:&lt;id&gt;:&lt;episode&gt;). Not a proxy; no credentials; runs as non-root. No host port is published by default: reach it from other containers on the same custom Docker network at http://AnimeStremioAdapter:7000/manifest.json, or set a Host Port yourself to expose it on the LAN. Do not port-forward it to the internet.</Overview>
+  <Support>https://github.com/h5k8/StremioAdapter/issues</Support>
+  <Project>https://github.com/h5k8/StremioAdapter</Project>
+  <Overview>Minimal Stremio stream addon for JustAnime MegaPlay/AnimeGG using explicit AniList IDs (anilist:&lt;id&gt;:&lt;episode&gt;). Not a proxy; no credentials; runs as non-root. No host port is published by default: reach it from other containers on the same custom Docker network at http://StremioAdapterAnime:7000/manifest.json, or set a Host Port yourself to expose it on the LAN. Do not port-forward it to the internet.</Overview>
   <Category>MediaServer:Video Tools:</Category>
   <WebUI/>
-  <TemplateURL>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/unraid/AnimeStremioAdapter.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/assets/icon.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/h5k8/StremioAdapter/main/unraid/StremioAdapterAnime.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/h5k8/StremioAdapter/main/assets/icon-anime.png</Icon>
   <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges --memory=256m --pids-limit=100 --restart=unless-stopped</ExtraParams>
   <PostArgs/>
   <CPUset/>

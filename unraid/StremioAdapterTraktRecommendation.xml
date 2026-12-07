@@ -1,19 +1,19 @@
 <?xml version="1.0"?>
 <Container version="2">
-  <Name>TraktRecommendation</Name>
-  <Repository>ghcr.io/h5k8/trakt-recommendation:latest</Repository>
-  <Registry>https://github.com/h5k8/StremeoAdapter/pkgs/container/trakt-recommendation</Registry>
+  <Name>StremioAdapterTraktRecommendation</Name>
+  <Repository>ghcr.io/h5k8/stremio-adapter-trakt-recommendation:latest</Repository>
+  <Registry>https://github.com/h5k8/StremioAdapter/pkgs/container/stremio-adapter-trakt-recommendation</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/h5k8/StremeoAdapter/issues</Support>
-  <Project>https://github.com/h5k8/StremeoAdapter</Project>
-  <Overview>Stremio Trakt recommendation addon (independent service from the anime addon, same repo). Runs as non-root; no host port published by default: reach it from containers on the same custom Docker network at http://TraktRecommendation:7001/manifest.json, or set a Host Port to expose on the LAN. Do not port-forward it to the internet. Tokens are stored encrypted in the /data volume. Recommended restart policy: unless-stopped.</Overview>
+  <Support>https://github.com/h5k8/StremioAdapter/issues</Support>
+  <Project>https://github.com/h5k8/StremioAdapter</Project>
+  <Overview>Stremio Trakt recommendation addon (independent service from the anime addon, same repo). Runs as non-root; no host port published by default: reach it from containers on the same custom Docker network at http://StremioAdapterTraktRecommendation:7001/manifest.json, or set a Host Port to expose on the LAN. Do not port-forward it to the internet. Tokens are stored encrypted in the /data volume. Recommended restart policy: unless-stopped.</Overview>
   <Category>MediaServer:Video Tools:</Category>
   <WebUI/>
-  <TemplateURL>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/unraid/TraktRecommendation.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/h5k8/StremeoAdapter/main/assets/icon.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/h5k8/StremioAdapter/main/unraid/StremioAdapterTraktRecommendation.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/h5k8/StremioAdapter/main/assets/icon-trakt.png</Icon>
   <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges --memory=256m --pids-limit=100 --restart=unless-stopped</ExtraParams>
   <PostArgs/>
   <CPUset/>

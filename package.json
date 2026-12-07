@@ -1,5 +1,5 @@
 {
-  "name": "stremeo-adapter",
+  "name": "stremio-adapter",
   "version": "0.3.1",
   "description": "Stremio addons: anime streams (JustAnime, AniList IDs) and Trakt recommendations",
   "main": "src/anime/server.js",
