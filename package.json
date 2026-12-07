@@ -1,0 +1,10 @@
+{
+  "name": "anibee-stremio-adapter",
+  "version": "0.1.0",
+  "description": "Minimal Stremio stream addon for JustAnime (MegaPlay/AnimeGG) using explicit AniList IDs",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/server.js", "test": "node --test test/" }
+}

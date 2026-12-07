@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>anibee-stremio-adapter</Name>
+  <Repository>ghcr.io/h5k8/anibee-stremio-adapter:latest</Repository>
+  <Registry>https://github.com/h5k8/anibee-stremio-adapter/pkgs/container/anibee-stremio-adapter</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/h5k8/anibee-stremio-adapter/issues</Support>
+  <Project>https://github.com/h5k8/anibee-stremio-adapter</Project>
+  <Overview>Minimal Stremio stream addon for JustAnime MegaPlay/AnimeGG using explicit AniList IDs (anilist:&lt;id&gt;:&lt;episode&gt;). Not a proxy; no credentials; runs as non-root. No host port is published by default: reach it from other containers on the same custom Docker network at http://anibee-stremio-adapter:7000/manifest.json, or set a Host Port yourself to expose it on the LAN. Do not port-forward it to the internet.</Overview>
+  <Category>MediaServer:Video Tools:</Category>
+  <WebUI/>
+  <TemplateURL>https://raw.githubusercontent.com/h5k8/anibee-stremio-adapter/main/unraid/anibee-stremio-adapter.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/h5k8/anibee-stremio-adapter/main/assets/icon.png</Icon>
+  <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges --memory=256m --pids-limit=100</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires>Outbound HTTPS to core.justanime.to. Clients need anilist: IDs (e.g. via AIOStreams or a catalog addon).</Requires>
+  <Config Name="Host Port (optional)" Target="7000" Default="" Mode="tcp" Description="Leave empty to keep the addon internal (recommended). Set e.g. 7000 only if LAN clients must reach it directly." Type="Port" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="PORT" Target="PORT" Default="7000" Mode="" Description="Container listen port." Type="Variable" Display="advanced" Required="true" Mask="false">7000</Config>
+</Container>
