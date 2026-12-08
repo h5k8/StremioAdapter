@@ -4,16 +4,25 @@ const { manifest, getStreams, toSubtitles } = require("./addon");
 const relay = require("./relay");
 
 // PUBLIC_URL: base URL players use to reach this addon (e.g. http://192.168.1.10:7000). Enables the relay.
-const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
-const RELAY = PUBLIC_URL && process.env.RELAY !== "false";
+const ENV_PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
-function relayStreams(streams) {
-  if (!RELAY) return streams;
+const refOf = (s) => (s && s._meta && s._meta.referer) ||
+  (s && s.behaviorHints && s.behaviorHints.proxyHeaders && s.behaviorHints.proxyHeaders.request && s.behaviorHints.proxyHeaders.request.Referer) || null;
+
+// Subtitle hosts (mysubsplay) 403 without the provider Referer, so route them through the signed sub relay.
+// Non-allowlisted subtitle hosts are dropped rather than handed out raw.
+function relaySubs(subs, ref, base) {
+  return (subs || []).map((x) => { const url = relay.subRelayUrl(base, x.url, ref); return url ? { ...x, url } : null; }).filter(Boolean);
+}
+
+function relayStreams(streams, base) {
   return streams.map((s) => {
-    const ref = s.behaviorHints && s.behaviorHints.proxyHeaders && s.behaviorHints.proxyHeaders.request && s.behaviorHints.proxyHeaders.request.Referer;
+    const ref = refOf(s);
     if (!ref) return s;
-    const { proxyHeaders, ...hints } = s.behaviorHints;
-    return { ...s, url: relay.relayUrl(PUBLIC_URL, s.url, ref), behaviorHints: hints };
+    const { proxyHeaders, ...hints } = s.behaviorHints || {};
+    const out = { ...s, url: relay.relayUrl(base, s.url, ref), behaviorHints: hints };
+    if (Array.isArray(s.subtitles)) out.subtitles = relaySubs(s.subtitles, ref, base);
+    return out;
   });
 }
 
@@ -32,7 +41,9 @@ function send(res, code, obj, extra = {}) {
   res.end(body);
 }
 
-function createServer(getStreamsImpl = getStreams) {
+function createServer(getStreamsImpl = getStreams, { publicUrl = ENV_PUBLIC_URL, relayEnabled = process.env.RELAY !== "false" } = {}) {
+  const PUBLIC_URL = String(publicUrl || "").replace(/\/$/, "");
+  const RELAY = !!PUBLIC_URL && relayEnabled;
   const cache = new Map(), inflight = new Map();
   // Shared by /stream and /subtitles: one provider lookup per type/id (cached 10 min; concurrent callers share it).
   async function lookup(type, id) {
@@ -56,18 +67,28 @@ function createServer(getStreamsImpl = getStreams) {
     try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { return send(res, 400, { error: "bad url" }); }
     if (path === "/" || path === "/health") return send(res, 200, { ok: true, manifest: "/manifest.json" });
     if (path === "/manifest.json") return send(res, 200, manifest);
-    const r = /^\/relay\/([A-Za-z0-9_.-]{20,9000})\/(index\.m3u8|media|media\.mp4|seg\.(?:ts|m4s|mp4|aac|m4a|vtt|webvtt)|key\.bin|sub\.vtt)$/.exec(path);
+    const r = /^\/relay\/([A-Za-z0-9_.-]{20,9000})\/(index\.m3u8|media|media\.mp4|seg\.(?:ts|m4s|mp4|aac|m4a|vtt|webvtt)|key\.bin)$/.exec(path);
     if (r) { if (!RELAY) return send(res, 404, { error: "relay disabled" }); return relay.handle(req, res, r[1], PUBLIC_URL); }
+    const rs = /^\/relay\/([A-Za-z0-9_.-]{20,9000})\/(sub\.(?:vtt|srt))$/.exec(path);
+    if (rs) { if (!RELAY) return send(res, 404, { error: "relay disabled" }); return relay.handleSub(req, res, rs[1], rs[2]); }
     const sm = /^\/subtitles\/(series|movie|anime)\/([^/]{1,64})(?:\/[^/]{0,2048})?\.json$/.exec(path);
     if (sm) {
       let subtitles = [];
-      try { subtitles = toSubtitles(await lookup(sm[1], sm[2])); } catch { subtitles = []; }
+      try {
+        const streams = await lookup(sm[1], sm[2]);
+        subtitles = toSubtitles(streams);
+        if (RELAY) {
+          const refByUrl = new Map();
+          for (const st of streams) for (const x of st.subtitles || []) if (!refByUrl.has(x.url)) refByUrl.set(x.url, refOf(st));
+          subtitles = subtitles.map((x) => { const url = relay.subRelayUrl(PUBLIC_URL, x.url, refByUrl.get(x.url)); return url ? { ...x, url } : null; }).filter(Boolean);
+        }
+      } catch { subtitles = []; }
       return send(res, 200, { subtitles }, { "Cache-Control": subtitles.length ? "max-age=600" : "max-age=60" });
     }
     const m = /^\/stream\/(series|movie|anime)\/([^/]{1,64})\.json$/.exec(path);
     if (!m) return send(res, 404, { error: "not found" });
     const streams = await lookup(m[1], m[2]);
-    send(res, 200, { streams: relayStreams(streams) }, { "Cache-Control": streams.length ? "max-age=600" : "max-age=60" });
+    send(res, 200, { streams: RELAY ? relayStreams(streams, PUBLIC_URL) : streams }, { "Cache-Control": streams.length ? "max-age=600" : "max-age=60" });
   });
 }
 

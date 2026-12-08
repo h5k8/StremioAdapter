@@ -19,12 +19,22 @@ const PASS_RES = ["content-type", "content-length", "content-range", "accept-ran
 const b64 = (b) => Buffer.from(b).toString("base64url");
 const mac = (p) => crypto.createHmac("sha256", SECRET).update(p).digest("base64url");
 
-function sign(url, referer, now = Date.now()) {
-  const payload = b64(JSON.stringify({ u: url, r: referer || null, e: now + TTL_MS }));
+// Subtitle upstreams are a separate token kind ("sub") restricted to this host allowlist, so a
+// subtitle token can't fetch streams and stream tokens can't be replayed against the subtitle route.
+const SUB_HOSTS = [/(^|\.)mysubsplay\.com$/i];
+const MAX_SUB = 2 * 1024 * 1024;
+const SUB_TIMEOUT_MS = 15000;
+const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+const subHostOk = (u) => { try { return SUB_HOSTS.some((re) => re.test(new URL(u).hostname)); } catch { return false; } };
+
+function sign(url, referer, now = Date.now(), kind) {
+  const p = { u: url, r: referer || null, e: now + TTL_MS };
+  if (kind) p.k = kind;
+  const payload = b64(JSON.stringify(p));
   return `${payload}.${mac(payload)}`;
 }
 
-function verify(token, now = Date.now()) {
+function verify(token, now = Date.now(), kind) {
   const m = /^([A-Za-z0-9_-]{10,8000})\.([A-Za-z0-9_-]{43})$/.exec(String(token));
   if (!m) return null;
   const a = Buffer.from(mac(m[1])), b = Buffer.from(m[2]);
@@ -32,6 +42,8 @@ function verify(token, now = Date.now()) {
   let p; try { p = JSON.parse(Buffer.from(m[1], "base64url").toString()); } catch { return null; }
   if (!p || typeof p.u !== "string" || typeof p.e !== "number" || p.e < now) return null;
   if (!safeUrl(p.u)) return null;
+  if ((p.k || undefined) !== kind) return null;
+  if (kind === "sub" && !subHostOk(p.u)) return null;
   return { url: p.u, referer: typeof p.r === "string" ? p.r : null };
 }
 
@@ -45,6 +57,37 @@ function relayUrl(base, url, referer, kind = "auto") {
   else if (kind === "segment") { const m = /\.(ts|m4s|mp4|aac|m4a|vtt|webvtt)$/.exec(path); name = `seg.${m ? m[1] : "ts"}`; }
   else name = /\.vtt$/.test(path) ? "sub.vtt" : "media.mp4";
   return `${base.replace(/\/$/, "")}/relay/${sign(url, referer)}/${name}`;
+}
+
+function subExt(url) {
+  try { return /\.srt$/i.test(new URL(url).pathname) ? "srt" : "vtt"; } catch { return "vtt"; }
+}
+// Signed subtitle URL, or null if the upstream isn't an allowlisted subtitle host.
+function subRelayUrl(base, url, referer) {
+  if (!safeUrl(url) || !subHostOk(url)) return null;
+  return `${base.replace(/\/$/, "")}/relay/${sign(url, referer, Date.now(), "sub")}/sub.${subExt(url)}`;
+}
+
+// Fetch an allowlisted subtitle with the stream's Referer/Origin/UA; body passed through, capped, timed out.
+async function handleSub(req, res, token, name, { fetchImpl = fetch } = {}) {
+  const v = verify(token, Date.now(), "sub");
+  if (!v) { res.writeHead(403, { "Content-Type": "text/plain" }); return res.end("forbidden"); }
+  const fail = () => { res.writeHead(502, { "Content-Type": "text/plain" }); res.end("upstream error"); };
+  const headers = { "User-Agent": UA, Accept: "text/vtt,application/x-subrip,text/plain,*/*" };
+  if (v.referer) { headers.Referer = v.referer; try { headers.Origin = new URL(v.referer).origin; } catch {} }
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SUB_TIMEOUT_MS);
+  try {
+    const up = await fetchImpl(v.url, { headers, redirect: "error", signal: ctl.signal });
+    if (!up.ok || !up.body) return fail();
+    const len = Number(up.headers.get("content-length"));
+    if (len > MAX_SUB) return fail();
+    const chunks = []; let size = 0;
+    for await (const c of up.body) { size += c.length; if (size > MAX_SUB) { ctl.abort(); return fail(); } chunks.push(Buffer.from(c)); }
+    const ext = /\.srt$/.test(name) ? "srt" : subExt(v.url);
+    res.writeHead(200, { "Content-Type": ext === "srt" ? "application/x-subrip; charset=utf-8" : "text/vtt; charset=utf-8",
+      "Content-Length": size, "Access-Control-Allow-Origin": "*", "Cache-Control": "max-age=3600", "X-Content-Type-Options": "nosniff" });
+    return res.end(req.method === "HEAD" ? undefined : Buffer.concat(chunks));
+  } catch { return fail(); } finally { clearTimeout(timer); }
 }
 
 // DNS lookup that refuses private/loopback/link-local answers (prevents DNS-rebinding SSRF).
@@ -132,4 +175,4 @@ async function handle(req, res, token, baseUrl) {
   req.on("close", () => up.destroy());
 }
 
-module.exports = { sign, verify, relayUrl, rewritePlaylist, handle, safeLookup, safeRedirect };
+module.exports = { subRelayUrl, handleSub, MAX_SUB, TTL_MS, sign, verify, relayUrl, rewritePlaylist, handle, safeLookup, safeRedirect };
