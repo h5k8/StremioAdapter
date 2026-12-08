@@ -81,7 +81,52 @@ async function fetchProvider(anilistId, episode, provider, fetchImpl = fetch) {
   } catch { return null; } finally { clearTimeout(t); }
 }
 
-function toStreams(data, provider) {
+// --- Max-resolution probe for HLS master playlists (cached, short timeout, never throws) ---
+const RES_TIMEOUT_MS = 2500, RES_TTL_MS = 6 * 3600 * 1000, RES_CACHE_MAX = 500, RES_MAX_BODY = 256 * 1024;
+const _resCache = new Map();
+function heightLabel(h) {
+  for (const x of [2160, 1440, 1080, 720, 576, 480, 360]) if (h >= x * 0.9) return `${x}p`;
+  return h > 0 ? `${h}p` : null;
+}
+function maxResolution(text) {
+  if (typeof text !== "string") return null;
+  let max = 0;
+  for (const m of text.matchAll(/RESOLUTION=(\d{2,5})x(\d{2,5})/g)) max = Math.max(max, Number(m[2]));
+  return max ? heightLabel(max) : null;
+}
+function cacheKey(url) { try { const u = new URL(url); return u.origin + u.pathname; } catch { return url; } }
+async function probeResolution(url, referer, fetchImpl = fetch) {
+  const key = cacheKey(url), hit = _resCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.v;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), RES_TIMEOUT_MS);
+  let v = null;
+  try {
+    if (!safeUrl(url)) return null;
+    const headers = { "User-Agent": UPSTREAM_HEADERS["User-Agent"] || "Mozilla/5.0" };
+    if (referer) headers.Referer = referer;
+    const res = await fetchImpl(url, { headers, redirect: "follow", signal: ctl.signal });
+    if (res && res.ok) { const text = await res.text(); if (text.length <= RES_MAX_BODY) v = maxResolution(text); }
+  } catch { v = null; } finally { clearTimeout(t); }
+  if (_resCache.size >= RES_CACHE_MAX) _resCache.delete(_resCache.keys().next().value);
+  _resCache.set(key, { v, exp: Date.now() + (v ? RES_TTL_MS : 5 * 60 * 1000) });
+  return v;
+}
+
+// Release-style label so filename parsers (AIOStreams/PTT) pick up resolution, language and subs.
+// English-sub claim: MegaPlay attaches an English captions track; SUB sources (incl. AnimeGG) are
+// hardsubbed English releases, so SUB implies English subtitles. DUB without an English track gets no ESub.
+function releaseLabel({ provider, lang, res, episode, hasEngTrack, hls }) {
+  const prov = provider === "megaplay" ? "MegaPlay" : "AnimeGG";
+  const ep = Number.isInteger(episode) ? ` E${String(episode).padStart(2, "0")}` : "";
+  const tags = [res, "WEB-DL", hls ? "HLS" : "MP4", "AAC"];
+  if (lang === "sub") tags.push("[SUB]", "Japanese");
+  else tags.push("[DUB]", "Dubbed", "English");
+  if (lang === "sub" || hasEngTrack) tags.push("ESub", "English Sub");
+  return `[${prov}] Anime${ep} ${tags.filter(Boolean).join(" ")}`;
+}
+
+function toStreams(data, provider, episode) {
   const out = [];
   if (!data || typeof data !== "object") return out;
   for (const lang of ["sub", "dub"]) {
@@ -96,14 +141,18 @@ function toStreams(data, provider) {
       const url = src && safeUrl(src.url);
       if (!url) continue;
       const quality = String(src.quality || "auto").replace(/[^\w ]/g, "").slice(0, 12);
+      const hasEngTrack = subtitles.some((x) => /^(en|eng|english)\b/i.test(x.lang));
+      const label = releaseLabel({ provider, lang, res: quality, episode, hasEngTrack, hls: !!src.isM3U8 });
       const stream = {
-        name: `Anime\n${provider === "megaplay" ? "MegaPlay" : "AnimeGG"}`,
-        title: `${lang.toUpperCase()} ${quality}${src.isM3U8 ? " HLS" : ""}`,
+        name: label,
+        title: label,
+        description: label,
         url,
         behaviorHints: { notWebReady: true, bingeGroup: `anibee-${provider}-${lang}-${quality}` },
       };
       if (referer) stream.behaviorHints.proxyHeaders = { request: { Referer: referer } };
       if (subtitles.length) stream.subtitles = subtitles;
+      Object.defineProperty(stream, "_meta", { value: { provider, lang, episode, hasEngTrack, hls: !!src.isM3U8, referer }, enumerable: false });
       out.push(stream);
     }
   }
@@ -114,7 +163,16 @@ async function getStreams(id, fetchImpl = fetch, type = "series") {
   const p = parseId(id) || (await mapping.resolve(type, id, fetchImpl));
   if (!p) return [];
   const results = await Promise.all(PROVIDERS.map((pr) => fetchProvider(p.anilistId, p.episode, pr, fetchImpl)));
-  return results.flatMap((d, i) => toStreams(d, PROVIDERS[i]));
+  const streams = results.flatMap((d, i) => toStreams(d, PROVIDERS[i], p.episode));
+  await Promise.all(streams.map(async (st) => {
+    const m = st._meta;
+    if (!m || !m.hls) return;
+    const res = await probeResolution(st.url, m.referer, fetchImpl).catch(() => null);
+    if (!res) return; // fallback: keep provider's label
+    const label = releaseLabel({ ...m, res });
+    st.name = st.title = st.description = label;
+  }));
+  return streams;
 }
 
-module.exports = { manifest, parseId, safeUrl, isPrivateHost, upstreamUrl, toStreams, getStreams, PROVIDERS };
+module.exports = { maxResolution, heightLabel, probeResolution, releaseLabel, _resCache, manifest, parseId, safeUrl, isPrivateHost, upstreamUrl, toStreams, getStreams, PROVIDERS };

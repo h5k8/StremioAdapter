@@ -67,3 +67,55 @@ test("http server routes", async () => {
   assert.strictEqual((await fetch(`${base}/relay/${"A".repeat(30)}.${"B".repeat(43)}/evil.sh`)).status, 404);
   srv.close();
 });
+
+const { maxResolution, heightLabel, probeResolution, _resCache } = require("../../src/anime/addon");
+const MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\nhi.m3u8\n";
+
+test("maxResolution parses master playlist heights", () => {
+  assert.strictEqual(maxResolution(MASTER), "1080p");
+  assert.strictEqual(maxResolution("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1280x720\na\n"), "720p");
+  assert.strictEqual(maxResolution("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=3840x2160\na\n"), "2160p");
+  assert.strictEqual(maxResolution("#EXTM3U\nseg.ts\n"), null);
+  assert.strictEqual(maxResolution(null), null);
+  assert.strictEqual(heightLabel(1080), "1080p"); assert.strictEqual(heightLabel(1440), "1440p");
+  assert.strictEqual(heightLabel(576), "576p"); assert.strictEqual(heightLabel(480), "480p"); assert.strictEqual(heightLabel(360), "360p");
+});
+
+test("probeResolution caches and falls back without throwing", async () => {
+  _resCache.clear();
+  let n = 0;
+  const ok = async () => { n++; return { ok: true, text: async () => MASTER }; };
+  assert.strictEqual(await probeResolution("https://cdn.example.com/m.m3u8", null, ok), "1080p");
+  assert.strictEqual(await probeResolution("https://cdn.example.com/m.m3u8", null, ok), "1080p");
+  assert.strictEqual(n, 1);
+  assert.strictEqual(await probeResolution("https://cdn.example.com/x.m3u8", null, async () => { throw new Error("net"); }), null);
+  assert.strictEqual(await probeResolution("https://cdn.example.com/y.m3u8", null, async () => ({ ok: false })), null);
+});
+
+test("stream labels carry resolution, subtitle and dub tokens", async () => {
+  _resCache.clear();
+  const data = { sub: MEGA.sub, dub: { sources: [{ url: "https://cdn.example.com/d/master.m3u8", quality: "auto", isM3U8: true }], subtitles: MEGA.sub.subtitles } };
+  const gg = { sub: { sources: [{ url: "https://www.animegg.org/play/1/video.mp4", quality: "360p", isM3U8: false }] } };
+  const fake = async (url) => url.includes("justanime")
+    ? { ok: true, text: async () => JSON.stringify(url.endsWith("megaplay") ? data : gg) }
+    : { ok: true, text: async () => MASTER };
+  const s = await getStreams("anilist:21:3", fake);
+  assert.strictEqual(s.length, 3);
+  for (const st of s) { assert.match(st.name, /E03/); assert.strictEqual(st.title, st.description); }
+  const [sub, dub, g] = s;
+  for (const f of [sub.name, sub.title]) { assert.match(f, /1080p/); assert.match(f, /ESub/); assert.match(f, /English Sub/); }
+  for (const f of [dub.name, dub.title]) { assert.match(f, /1080p/); assert.match(f, /Dubbed/); assert.match(f, /ESub/); }
+  for (const f of [g.name, g.title]) { assert.match(f, /360p/); assert.match(f, /ESub/); assert.doesNotMatch(f, /Dub/); }
+  assert.strictEqual(sub.behaviorHints.bingeGroup, "anibee-megaplay-sub-auto");
+  assert.strictEqual(sub.subtitles.length, 1); assert.ok(!g.subtitles);
+});
+
+test("unreachable playlist falls back to provider label", async () => {
+  _resCache.clear();
+  const fake = async (url) => url.includes("justanime")
+    ? { ok: true, text: async () => JSON.stringify(url.endsWith("megaplay") ? MEGA : null) }
+    : (() => { throw new Error("down"); })();
+  const s = await getStreams("anilist:21:1", fake);
+  assert.strictEqual(s.length, 1);
+  assert.match(s[0].name, /\bauto\b|1080p/);
+});
