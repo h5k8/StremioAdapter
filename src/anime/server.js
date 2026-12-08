@@ -94,6 +94,8 @@ function createServer(getStreamsImpl = getStreams, { publicUrl = ENV_PUBLIC_URL,
 
 if (require.main === module) {
   require("./mapping").getIndex().then((i) => console.log(i ? "mapping loaded" : "mapping unavailable"));
-  createServer().listen(PORT, () => console.log(`Anime addon on :${PORT}/manifest.json; relay ${RELAY ? "on via " + PUBLIC_URL : "off (set PUBLIC_URL)"}`));
+  const BOOT_URL = String(ENV_PUBLIC_URL || "").replace(/\/$/, "");
+  const BOOT_RELAY = !!BOOT_URL && process.env.RELAY !== "false";
+  createServer().listen(PORT, () => console.log(`Anime addon on :${PORT}/manifest.json; relay ${BOOT_RELAY ? "on via " + BOOT_URL : "off (set PUBLIC_URL)"}`));
 }
 module.exports = { createServer };
