@@ -19,7 +19,7 @@ const manifest = {
   version: "0.3.1",
   name: "Anime (JustAnime)",
   description: "Streams from JustAnime MegaPlay/AnimeGG. Accepts IMDb, TMDB, Kitsu, MAL and AniList IDs (anime only).",
-  resources: ["stream"],
+  resources: ["stream", "subtitles"],
   types: ["series", "movie", "anime"],
   idPrefixes: ["tt", "tmdb:", "kitsu:", "mal:", "anilist:"],
   catalogs: [],
@@ -159,6 +159,51 @@ function toStreams(data, provider, episode) {
   return out;
 }
 
+// --- Stremio subtitles resource helpers ---
+const LANGS = [["eng", /^(english|eng?)\b/i], ["por", /^(portugu[eê]s[ae]?|por?)\b/i], ["spa", /^(spanish|espa[nñ]ol|spa?)\b/i],
+  ["ara", /^(arabic|ara?)\b/i], ["fra", /^(french|fran[cç]ais|fre|fra|fr)\b/i], ["deu", /^(german|deutsch|ger|deu|de)\b/i],
+  ["ita", /^(italian|italiano|ita?)\b/i], ["rus", /^(russian|rus?)\b/i], ["zho", /^(chinese|zho|chi|zh)\b/i],
+  ["jpn", /^(japanese|jpn|ja)\b/i], ["kor", /^(korean|kor|ko)\b/i], ["tur", /^(turkish|tur|tr)\b/i],
+  ["ind", /^(indonesian|ind|id)\b/i], ["tha", /^(thai|tha|th)\b/i], ["vie", /^(vietnamese|vie|vi)\b/i],
+  ["pol", /^(polish|pol|pl)\b/i], ["hin", /^(hindi|hin|hi)\b/i], ["msa", /^(malay|msa|ms)\b/i]];
+function langCode(label) {
+  const s = String(label || "").trim();
+  for (const [c, re] of LANGS) if (re.test(s)) return c;
+  return "und";
+}
+// English rank: 0 CR English, 1 plain/full English, 2 CC/SDH, 3 forced; non-English after.
+function engRank(label) {
+  if (/forced/i.test(label)) return 3;
+  if (/\b(cc|sdh)\b/i.test(label)) return 2;
+  if (/\bcr\b|crunchyroll/i.test(label)) return 0;
+  return 1;
+}
+// Flatten stream-attached subtitles into one deduped, ordered list. Forced English is dropped for SUB
+// (hardsubbed/full subs make it redundant) but kept, ranked last, when it only comes from DUB.
+function toSubtitles(streams) {
+  const seen = new Map();
+  for (const st of streams || []) {
+    const m = st && st._meta, subs = st && Array.isArray(st.subtitles) ? st.subtitles : [];
+    for (const s of subs) {
+      if (!s || !s.url) continue;
+      const label = String(s.lang || ""), code = langCode(label);
+      const dubOnly = m && m.lang === "dub";
+      if (code === "eng" && engRank(label) === 3 && !dubOnly) continue;
+      if (seen.has(s.url)) continue;
+      seen.set(s.url, { id: `${s.id}`, url: s.url, lang: code, _label: label, _order: seen.size });
+    }
+  }
+  const rank = (x) => (x.lang === "eng" ? engRank(x._label) : 4);
+  const list = [...seen.values()].sort((a, b) => rank(a) - rank(b) || a._order - b._order);
+  const ids = new Set();
+  return list.map(({ id, url, lang }) => {
+    let uid = `anibee-${id}`, n = 1;
+    while (ids.has(uid)) uid = `anibee-${id}-${n++}`;
+    ids.add(uid);
+    return { id: uid, url, lang };
+  });
+}
+
 async function getStreams(id, fetchImpl = fetch, type = "series") {
   const p = parseId(id) || (await mapping.resolve(type, id, fetchImpl));
   if (!p) return [];
@@ -175,4 +220,4 @@ async function getStreams(id, fetchImpl = fetch, type = "series") {
   return streams;
 }
 
-module.exports = { maxResolution, heightLabel, probeResolution, releaseLabel, _resCache, manifest, parseId, safeUrl, isPrivateHost, upstreamUrl, toStreams, getStreams, PROVIDERS };
+module.exports = { langCode, toSubtitles, maxResolution, heightLabel, probeResolution, releaseLabel, _resCache, manifest, parseId, safeUrl, isPrivateHost, upstreamUrl, toStreams, getStreams, PROVIDERS };
